@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ESP32-S3 IMU · OTA 升级</title>
+<link rel="stylesheet" href="/www/style.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="dot" id="connDot"></span>
+    <strong>OTA 远程升级</strong>
+    <span class="muted" id="hostname">--</span>
+  </div>
+  <div class="meta">
+    <a class="ota-back" href="/">返回监控页</a>
+    <span>模式 <b id="mode">--</b></span>
+  </div>
+</header>
+
+<main class="ota-wrap">
+  <section class="card">
+    <div class="card-head"><h2>设备与分区</h2></div>
+    <dl class="kv">
+      <dt>固件</dt><dd id="fw">--</dd>
+      <dt>活动分区</dt><dd id="slot">--</dd>
+      <dt>布局版本</dt><dd id="layout">--</dd>
+      <dt>回滚可用</dt><dd id="rollback">--</dd>
+      <dt>镜像上限</dt><dd id="maxSize">--</dd>
+      <dt>当前镜像</dt><dd id="usedSize">--</dd>
+      <dt>ArduinoOTA</dt><dd id="arduino">--</dd>
+      <dt>上次结果</dt><dd id="lastResult">--</dd>
+    </dl>
+    <div class="muted" style="margin-top:10px">
+      本版本 OTA 只更新应用固件，不更新网页资源；网页资源请通过 USB 执行
+      <code>pio run -t uploadfs</code>。
+    </div>
+  </section>
+
+  <section class="card span2">
+    <div class="card-head"><h2>Web 上传升级</h2></div>
+    <div class="ota-form">
+      <label>固件文件（.bin）
+        <input type="file" id="file" accept=".bin,application/octet-stream">
+      </label>
+      <label>目标版本（MAJOR.MINOR.PATCH）
+        <input id="version" placeholder="1.2.0">
+      </label>
+      <label>分区布局版本
+        <input id="layoutInput" type="number" value="2" min="1" max="255">
+      </label>
+      <label class="ota-check">
+        <input type="checkbox" id="confirm">
+        <span>我已确认升级风险，升级过程中不断电</span>
+      </label>
+    </div>
+    <div class="actions">
+      <button class="primary" id="btnUpload">开始升级</button>
+      <button id="btnCancel">取消</button>
+      <button class="danger" id="btnRollback">回滚并重启</button>
+    </div>
+    <div class="ota-progress">
+      <div class="ota-bar"><span id="bar"></span></div>
+      <div class="ota-pct"><b id="pct">0%</b> <span id="phase">等待选择文件</span></div>
+      <div class="muted" id="detail">上传阶段由浏览器显示，校验/切换阶段由设备返回。</div>
+    </div>
+    <div id="msg" class="msg"></div>
+  </section>
+
+  <section class="card span2">
+    <div class="card-head"><h2>ArduinoOTA（局域网）</h2></div>
+    <div class="muted">
+      主机名：<b id="ardHost">--</b>　端口：<b>3232</b>　密码：请在串口执行
+      <code>ota password show confirm</code> 查看。<br>
+      PlatformIO：<code>pio run -t upload --upload-port &lt;设备IP&gt;</code>（需启用 espota）。
+    </div>
+  </section>
+</main>
+<script src="/www/ota.js"></script>
+</body>
+</html>

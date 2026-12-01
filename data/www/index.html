@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ESP32-S3 九轴 IMU 姿态遥测</title>
+<link rel="stylesheet" href="/www/style.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="dot" id="connDot"></span>
+    <strong>ESP32-S3 IMU</strong>
+    <span class="muted" id="deviceId">--</span>
+  </div>
+  <div class="meta">
+    <span>运行 <b id="uptime">--</b></span>
+    <span>状态 <b id="sysState">--</b></span>
+    <span>WiFi <b id="wifiState">--</b></span>
+    <a class="ota-back" href="/ota">OTA 升级</a>
+  </div>
+</header>
+
+<main class="grid">
+  <section class="card span2">
+    <div class="card-head">
+      <h2>姿态曲线</h2>
+      <div class="seg" id="windowSeg">
+        <button data-win="10">10s</button>
+        <button data-win="30" class="active">30s</button>
+        <button data-win="60">60s</button>
+      </div>
+    </div>
+    <canvas id="chart" height="260"></canvas>
+    <div class="legend">
+      <span class="l-h">航向 <b id="vH">--</b></span>
+      <span class="l-r">横滚 <b id="vR">--</b></span>
+      <span class="l-p">俯仰 <b id="vP">--</b></span>
+      <span class="muted">采样 <b id="vRate">--</b></span>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>3D 姿态</h2></div>
+    <canvas id="view3d" height="260"></canvas>
+    <div class="muted center" id="view3dHint">等待数据…</div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>状态</h2></div>
+    <dl class="kv">
+      <dt>固件</dt><dd id="stFw">--</dd>
+      <dt>协议</dt><dd id="stProto">--</dd>
+      <dt>IP</dt><dd id="stIp">--</dd>
+      <dt>RSSI</dt><dd id="stRssi">--</dd>
+      <dt>校准</dt><dd id="stCal">--</dd>
+      <dt>IMU</dt><dd id="stImu">--</dd>
+      <dt>采样率</dt><dd id="stRate">--</dd>
+      <dt>上报</dt><dd id="stLink">--</dd>
+      <dt>电池</dt><dd id="stBat">--</dd>
+      <dt>存储</dt><dd id="stStore">--</dd>
+      <dt>故障</dt><dd id="stFault">--</dd>
+    </dl>
+  </section>
+
+  <section class="card span2">
+    <div class="card-head"><h2>控制</h2></div>
+    <div class="controls">
+      <label>上报频率
+        <select id="cfgRate">
+          <option value="1">1 Hz</option>
+          <option value="10">10 Hz</option>
+          <option value="25">25 Hz</option>
+          <option value="50" selected>50 Hz</option>
+          <option value="100">100 Hz</option>
+        </select>
+      </label>
+      <label>协议
+        <select id="cfgProto">
+          <option value="json">JSON</option>
+          <option value="bin">BIN</option>
+        </select>
+      </label>
+      <label>UDP 目标
+        <input id="cfgUdp" placeholder="192.168.1.100:4210">
+      </label>
+      <label>TCP 端口
+        <input id="cfgTcp" type="number" min="1" max="65535" placeholder="4211">
+      </label>
+      <label>回车记录
+        <select id="cfgRecord">
+          <option value="0">关闭</option>
+          <option value="1">开启 10Hz</option>
+        </select>
+      </label>
+      <label>旋转灯
+        <input id="cfgLed" placeholder="r,g,b 0~8191">
+      </label>
+    </div>
+    <div class="actions">
+      <button class="primary" id="btnApply">应用配置</button>
+      <button id="btnLink">切换上报</button>
+      <button id="btnCal">保存校准</button>
+      <button id="btnReinit">重置 IMU</button>
+      <button id="btnLed">灯测试</button>
+      <button class="danger" id="btnReboot">重启</button>
+      <button class="danger" id="btnFactory">恢复出厂</button>
+    </div>
+    <div class="downloads">
+      <a href="/api/v1/files?path=/log/log0.txt">日志 0</a>
+      <a href="/api/v1/files?path=/log/log1.txt">日志 1</a>
+      <a href="/api/v1/files?path=/log/log2.txt">日志 2</a>
+      <a href="/api/v1/files?path=/csv/imu_000.csv">CSV 0</a>
+      <a href="/api/v1/files?path=/csv/imu_001.csv">CSV 1</a>
+      <a href="/api/v1/status" target="_blank">原始状态 JSON</a>
+    </div>
+    <div id="msg" class="msg"></div>
+  </section>
+</main>
+<script src="/www/app.js"></script>
+</body>
+</html>

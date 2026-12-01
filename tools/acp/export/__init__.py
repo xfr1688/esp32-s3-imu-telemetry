@@ -1,0 +1,1 @@
+"""export 域：轮廓装配、几何校验、STL/GLB 写出、命名与 sidecar。"""

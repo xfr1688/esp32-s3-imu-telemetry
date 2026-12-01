@@ -1,0 +1,33 @@
+#pragma once
+
+#ifndef IMU_FW_VERSION
+#define IMU_FW_VERSION "1.1.0"
+#endif
+
+#ifndef IMU_PROTOCOL_VERSION
+#define IMU_PROTOCOL_VERSION "1.0"
+#endif
+
+#ifndef IMU_PARTITION_LAYOUT_VERSION
+#define IMU_PARTITION_LAYOUT_VERSION 2
+#endif
+
+#ifndef IMU_ENABLE_OTA
+#define IMU_ENABLE_OTA 1
+#endif
+
+#ifndef IMU_OTA_ARDUINO_PORT
+#define IMU_OTA_ARDUINO_PORT 3232
+#endif
+
+#ifndef IMU_OTA_IMAGE_MAX_BYTES
+#define IMU_OTA_IMAGE_MAX_BYTES 2883584UL
+#endif
+
+#define IMU_PROTOCOL_NAME "esp32-imu"
+#define IMU_DEVICE_NAME "ESP32-S3 IMU NODE"
+
+#define IMU_STR_HELPER(x) #x
+#define IMU_STR(x) IMU_STR_HELPER(x)
+
+#define IMU_BUILD_TIME __DATE__ " " __TIME__

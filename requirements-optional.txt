@@ -1,0 +1,10 @@
+# 上位机核心仅使用 Python 标准库，无需安装任何第三方包。
+# 以下为对应增强功能的可选依赖；未安装时相关功能自动降级，不影响基础监听、解析与校验。
+# 按需取消注释后安装：
+# requests      # HTTP 抓取连接池
+# lxml          # HTML/XML 解析增强
+# bs4           # HTML 提取增强
+# numpy         # 姿态解算加速
+# trimesh       # 网格交叉校验
+# jsonschema    # 产物 schema 校验
+# playwright    # 动态页面无头渲染（安装后还需下载浏览器内核）

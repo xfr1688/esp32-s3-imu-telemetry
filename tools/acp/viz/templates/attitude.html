@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>姿态 3D 视图 · 能力包 __ACP_VERSION__</title>
+<style>
+  :root {
+    --bg: #0b1220; --panel: #121b2e; --line: #1e2b45; --text: #dbe6f6;
+    --muted: #8fa3c0; --x: #fb7185; --y: #34d399; --z: #60a5fa; --front: #fbbf24;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.5 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; }
+  header { display: flex; align-items: baseline; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  header .ver { color: var(--muted); font-size: 12px; }
+  .wrap { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; padding: 16px 20px 28px; }
+  @media (max-width: 900px) { .wrap { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  .viewport { position: relative; min-height: 480px; overflow: hidden; }
+  #stage { width: 100%; height: 480px; display: block; }
+  .badge { position: absolute; top: 12px; left: 12px; padding: 4px 10px; border-radius: 999px;
+           background: #3b2a12; color: #fbbf24; font-size: 12px; border: 1px solid #6b4a12; }
+  .badge.hidden { display: none; }
+  .badge.ok { background: #10281e; color: #34d399; border-color: #1d4b36; }
+  .panel { padding: 14px 16px; }
+  .panel h2, .controls h2 { font-size: 13px; color: var(--muted); margin: 0 0 10px; font-weight: 600; letter-spacing: .04em; }
+  .rows { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+  .row { background: #0e1728; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+  .row .k { color: var(--muted); font-size: 11px; }
+  .row .v { font-variant-numeric: tabular-nums; font-size: 13px; word-break: break-all; }
+  .status-live { color: #34d399; } .status-stale { color: #fbbf24; } .status-wait { color: #fb7185; }
+  .controls { padding: 14px 16px; margin-top: 16px; }
+  .field { display: flex; gap: 8px; align-items: center; margin-bottom: 9px; flex-wrap: wrap; }
+  .field label { color: var(--muted); min-width: 88px; font-size: 12px; }
+  input, select, button { background: #0e1728; color: var(--text); border: 1px solid var(--line);
+                          border-radius: 7px; padding: 6px 9px; font: inherit; font-size: 12px; }
+  button { cursor: pointer; }
+  button:hover { border-color: #3b5a8f; }
+  .hint { color: var(--muted); font-size: 11px; margin-top: 8px; }
+  .legend { display: flex; gap: 14px; color: var(--muted); font-size: 12px; margin-top: 10px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>姿态 3D 视图</h1>
+  <span class="ver">能力包 __ACP_VERSION__ · 轴系 +X 前 / +Y 左 / +Z 上</span>
+</header>
+<div class="wrap">
+  <section class="card viewport">
+    <canvas id="stage"></canvas>
+    <div id="badge" class="badge hidden">降级模式</div>
+  </section>
+  <aside>
+    <div class="card panel">
+      <h2>状态面板</h2>
+      <div class="rows">
+        <div class="row"><div class="k">帧率 FPS</div><div class="v" id="mFps">--</div></div>
+        <div class="row"><div class="k">丢帧 gap</div><div class="v" id="mGap">0</div></div>
+        <div class="row"><div class="k">连接状态</div><div class="v" id="mConn">--</div></div>
+        <div class="row"><div class="k">电压 / 电量</div><div class="v" id="mBat">--</div></div>
+        <div class="row"><div class="k">校准 cal</div><div class="v" id="mCal">--</div></div>
+        <div class="row"><div class="k">IMU</div><div class="v" id="mImu">--</div></div>
+        <div class="row"><div class="k">姿态来源</div><div class="v" id="mSrc">--</div></div>
+        <div class="row"><div class="k">异常帧</div><div class="v" id="mBad">0</div></div>
+      </div>
+      <div class="hint" id="mDeg">降级标识：--</div>
+      <div class="legend">
+        <span><i style="background:var(--x)"></i>X 前</span>
+        <span><i style="background:var(--y)"></i>Y 左</span>
+        <span><i style="background:var(--z)"></i>Z 上</span>
+        <span><i style="background:var(--front)"></i>前向</span>
+      </div>
+    </div>
+    <div class="card controls">
+      <h2>数据源与回放</h2>
+      <div class="field"><label>数据源</label>
+        <select id="srcKind">
+          <option value="demo">demo</option>
+          <option value="csv">csv</option>
+          <option value="jsonl">jsonl</option>
+          <option value="http">http</option>
+          <option value="udp">udp</option>
+          <option value="tcp">tcp</option>
+        </select>
+      </div>
+      <div class="field"><label>http 地址</label><input id="httpUrl" style="flex:1" placeholder="http://192.168.1.23/api/v1/live"></div>
+      <div class="field"><label>本地文件</label><input id="filePick" type="file" accept=".csv,.jsonl"></div>
+      <div class="field"><label>UDP 端口</label><input id="udpPort" value="4210" size="8">
+        <label style="min-width:0">TCP</label><input id="tcpAddr" value="192.168.1.23:4211" size="18"></div>
+      <div class="field"><label>回放速度</label>
+        <input id="speed" type="range" min="0.1" max="10" step="0.1" value="1" style="flex:1">
+        <span id="speedText" class="v">1.0x</span>
+      </div>
+      <div class="field"><label>控制</label>
+        <button id="btnPause">暂停</button>
+        <button id="btnLoop">循环：开</button>
+        <button id="btnApply">应用数据源</button>
+      </div>
+      <div class="hint">页面只读展示：UDP/TCP 需先由 CLI 采样嵌入，或使用 http 轮询；不会向设备下发任何控制指令。</div>
+    </div>
+  </aside>
+</div>
+<script>__ACP_THREE_JS__</script>
+<script>
+(function () {
+  "use strict";
+  var APP = __ACP_PAYLOAD__;
+  var canvas = document.getElementById("stage");
+  var ctx = canvas.getContext("2d");
+  var badge = document.getElementById("badge");
+
+  var frames = APP.frames || [];
+  var cfg = APP.config || {};
+  var state = {
+    idx: 0, playing: true, loop: true, speed: 1, playMs: 0,
+    frame: frames.length ? frames[0] : null, last: null,
+    gap: 0, bad: 0, fps: 0, lastTs: 0, lastArrival: 0,
+    conn: "idle", dpr: Math.min(window.devicePixelRatio || 1, 2),
+    quality: "full", lowFor: 0, liveUrl: cfg.httpUrl || "",
+    source: APP.source || "demo", netTimer: null, backoffIdx: 0
+  };
+
+  var CUBE_V = [
+    [-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],
+    [-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]
+  ];
+  var CUBE_F = [
+    [0,2,1],[0,3,2],[4,5,6],[4,6,7],[0,1,5],[0,5,4],
+    [1,2,6],[1,6,5],[2,3,7],[2,7,6],[3,0,4],[3,4,7]
+  ];
+  var EDGES = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+  var FORWARD = [1, 0, 0];
+
+  function $ (id) { return document.getElementById(id); }
+
+  function quatMatrix (q) {
+    var w = q[0], x = q[1], y = q[2], z = q[3];
+    return [
+      [1-2*(y*y+z*z), 2*(x*y-w*z), 2*(x*z+w*y)],
+      [2*(x*y+w*z), 1-2*(x*x+z*z), 2*(y*z-w*x)],
+      [2*(x*z-w*y), 2*(y*z+w*x), 1-2*(x*x+y*y)]
+    ];
+  }
+  function apply (m, v) {
+    return [
+      m[0][0]*v[0] + m[0][1]*v[1] + m[0][2]*v[2],
+      m[1][0]*v[0] + m[1][1]*v[1] + m[1][2]*v[2],
+      m[2][0]*v[0] + m[2][1]*v[1] + m[2][2]*v[2]
+    ];
+  }
+
+  var YAW = 35 * Math.PI / 180, PITCH = 25 * Math.PI / 180;
+  var view = {
+    cx: 0, cy: 0, scale: 100
+  };
+  function project (v) {
+    var x1 = v[0]*Math.cos(YAW) - v[1]*Math.sin(YAW);
+    var y1 = v[0]*Math.sin(YAW) + v[1]*Math.cos(YAW);
+    var y2 = y1*Math.cos(PITCH) - v[2]*Math.sin(PITCH);
+    var z2 = y1*Math.sin(PITCH) + v[2]*Math.cos(PITCH);
+    return [view.cx + x1*view.scale, view.cy - z2*view.scale, y2];
+  }
+
+  function resize () {
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    var ratio = state.quality === "full" ? state.dpr : 1;
+    if (canvas.width !== Math.floor(w*ratio) || canvas.height !== Math.floor(h*ratio)) {
+      canvas.width = Math.floor(w*ratio);
+      canvas.height = Math.floor(h*ratio);
+    }
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    view.cx = w/2; view.cy = h/2 + 30;
+    view.scale = Math.min(w, h) * 0.22;
+  }
+
+  function currentQuat () {
+    var f = state.frame;
+    if (!f) return [1,0,0,0];
+    var norm = Math.sqrt(f.qw*f.qw + f.qx*f.qx + f.qy*f.qy + f.qz*f.qz) || 1;
+    return [f.qw/norm, f.qx/norm, f.qy/norm, f.qz/norm];
+  }
+
+  function drawGround () {
+    ctx.strokeStyle = "#1b2a46"; ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(view.cx, view.cy + view.scale*1.25, view.scale*1.5, view.scale*0.36, 0, 0, Math.PI*2);
+    ctx.stroke();
+  }
+
+  function drawBody (m) {
+    var faces = CUBE_F.map(function (f) {
+      var pts = f.map(function (i) { return apply(m, CUBE_V[i]); });
+      var depth = (pts[0][0] + pts[1][0] + pts[2][0]) / 3;
+      return {pts: pts, depth: depth};
+    }).sort(function (a, b) { return a.depth - b.depth; });
+
+    faces.forEach(function (face) {
+      var p = face.pts.map(project);
+      var light = Math.max(0.22, Math.min(1, 0.55 + face.depth * 0.45));
+      ctx.beginPath();
+      ctx.moveTo(p[0][0], p[0][1]);
+      ctx.lineTo(p[1][0], p[1][1]);
+      ctx.lineTo(p[2][0], p[2][1]);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(91,142,232," + (0.10 + light*0.30).toFixed(3) + ")";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(120,170,240,.85)";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    });
+
+    var world = CUBE_V.map(function (v) { return apply(m, v); });
+    ctx.strokeStyle = "rgba(91,142,232,.55)"; ctx.lineWidth = 1;
+    EDGES.forEach(function (e) {
+      var a = project(world[e[0]]), b = project(world[e[1]]);
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    });
+  }
+
+  function drawAxes (m) {
+    var axes = [
+      {v: [1.7,0,0], c: "#fb7185", t: "X"},
+      {v: [0,1.7,0], c: "#34d399", t: "Y"},
+      {v: [0,0,1.7], c: "#60a5fa", t: "Z"}
+    ];
+    axes.forEach(function (axis) {
+      var o = project(apply(m, [0,0,0]));
+      var e = project(apply(m, axis.v));
+      ctx.strokeStyle = axis.c; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(o[0], o[1]); ctx.lineTo(e[0], e[1]); ctx.stroke();
+      ctx.fillStyle = axis.c; ctx.font = "12px sans-serif";
+      ctx.fillText(axis.t, e[0] + 4, e[1] - 4);
+    });
+  }
+
+  function drawForward (m) {
+    var o = project(apply(m, [0,0,0]));
+    var tip = project(apply(m, [FORWARD[0]*1.85, FORWARD[1]*1.85, FORWARD[2]*1.85]));
+    ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(o[0], o[1]); ctx.lineTo(tip[0], tip[1]); ctx.stroke();
+    var ang = Math.atan2(tip[1]-o[1], tip[0]-o[0]);
+    ctx.beginPath();
+    ctx.moveTo(tip[0], tip[1]);
+    ctx.lineTo(tip[0] - 10*Math.cos(ang-0.4), tip[1] - 10*Math.sin(ang-0.4));
+    ctx.lineTo(tip[0] - 10*Math.cos(ang+0.4), tip[1] - 10*Math.sin(ang+0.4));
+    ctx.closePath(); ctx.fillStyle = "#fbbf24"; ctx.fill();
+  }
+
+  function draw () {
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    ctx.clearRect(0, 0, w, h);
+    drawGround();
+    var m = quatMatrix(currentQuat());
+    drawBody(m);
+    drawAxes(m);
+    drawForward(m);
+  }
+
+  function setText (id, text, cls) {
+    var el = $(id);
+    if (!el) return;
+    el.textContent = text;
+    if (cls) el.className = "v " + cls;
+  }
+
+  function updatePanel () {
+    var f = state.frame;
+    setText("mFps", state.fps.toFixed(0));
+    setText("mGap", String(state.gap));
+    var connText = state.conn === "live" ? "实时连接" :
+                   state.conn === "stale" ? ("连接中断（已 " + state.staleSec + " s）") :
+                   state.conn === "waiting" ? "等待连接" : state.conn === "replay" ? "本地回放" : "空闲";
+    var connCls = state.conn === "live" || state.conn === "replay" ? "status-live" :
+                  state.conn === "stale" ? "status-stale" : "status-wait";
+    setText("mConn", connText, connCls);
+    setText("mBat", f && f.bat != null ? (f.bat.toFixed(2) + " V / " + (f.pct == null ? "--" : f.pct + "%")) : "--");
+    setText("mCal", f && f.cal ? f.cal.join("/") : "--");
+    setText("mImu", f ? f.imu : "--");
+    setText("mSrc", f ? (f.quat_source === "euler_fallback" ? "欧拉角回退" : "设备四元数") : "--");
+    setText("mBad", String(state.bad));
+    $("mDeg").textContent = "降级标识：" + (APP.degraded ? "Canvas2D 降级模式" : "3D 运行时可用");
+    if (APP.degraded) { badge.textContent = "降级模式"; badge.className = "badge"; }
+    else { badge.textContent = "3D 运行时可用"; badge.className = "badge ok"; }
+  }
+
+  function stepReplay (dtMs) {
+    if (!frames.length || !state.playing) return;
+    state.playMs += dtMs * state.speed;
+    var base = frames[0].ts;
+    var next = state.idx;
+    while (next < frames.length - 1 && (frames[next+1].ts - base) <= state.playMs) next++;
+    if (next !== state.idx) {
+      var prevSeq = frames[state.idx] ? frames[state.idx].seq : null;
+      state.idx = next;
+      var cur = frames[next];
+      if (prevSeq != null && cur.seq > prevSeq + 1) state.gap += cur.seq - prevSeq - 1;
+      state.frame = cur;
+      state.conn = "replay";
+    }
+    var totalMs = frames[frames.length-1].ts - base;
+    if (state.playMs >= totalMs && next >= frames.length - 1) {
+      if (state.loop) { state.idx = 0; state.playMs = 0; state.gap = 0; state.frame = frames[0]; }
+      else { state.playing = false; $("btnPause").textContent = "继续"; }
+    }
+  }
+
+  function schedulePoll () {
+    if (state.netTimer) clearTimeout(state.netTimer);
+    var delay = 120;
+    if (state.conn === "stale") {
+      var backoff = APP.limits.backoff_s;
+      delay = backoff[Math.min(state.backoffIdx, backoff.length-1)] * 1000;
+      state.backoffIdx++;
+    }
+    state.netTimer = setTimeout(pollLive, delay);
+  }
+
+  function pollLive () {
+    if (state.source !== "http" || !state.liveUrl) return;
+    var done = false;
+    var finish = function (ok, payload) {
+      if (done) return; done = true;
+      var now = performance.now();
+      if (ok && payload) {
+        var body = payload.attitude ? payload : (payload.frame || null);
+        if (body && body.attitude) {
+          state.frame = normalizeLive(body);
+          state.conn = "live"; state.backoffIdx = 0;
+          state.lastArrival = now;
+        } else if (payload.ready === false) {
+          markStale(now);
+        }
+      } else {
+        markStale(now);
+      }
+      updatePanel();
+      schedulePoll();
+    };
+    var timer = setTimeout(function () { finish(false); }, 3000);
+    fetch(state.liveUrl, {cache: "no-store"}).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }).then(function (j) { clearTimeout(timer); finish(true, j); })
+      .catch(function () { clearTimeout(timer); finish(false); });
+  }
+
+  function markStale (now) {
+    if (state.conn !== "stale") { state.conn = "stale"; state.staleAt = now; }
+    var sec = Math.floor((now - (state.staleAt || now)) / 1000);
+    state.staleSec = sec;
+    state.conn = sec > 0 ? "stale" : "waiting";
+  }
+
+  function normalizeLive (body) {
+    var a = body.attitude;
+    var bat = body.bat || a.bat || null;
+    return {
+      seq: a.seq, ts: a.ts, h: a.h, r: a.r, p: a.p,
+      qw: a.qw, qx: a.qx, qy: a.qy, qz: a.qz,
+      bat: bat ? bat.v : null, pct: bat ? bat.pct : null,
+      cal: a.cal, imu: a.imu, quat_source: a.quat_source || "device"
+    };
+  }
+
+  function loop (now) {
+    var dt = state.last ? Math.min(100, now - state.last) : 0;
+    state.last = now;
+    resize();
+    if (state.source === "http" && state.conn === "stale") {
+      state.staleSec = Math.floor((now - (state.staleAt || now)) / 1000);
+    }
+    if (["demo", "csv", "jsonl"].indexOf(state.source) >= 0) {
+      state.conn = "replay";
+      stepReplay(dt);
+    }
+    draw();
+    if (dt > 0) {
+      var inst = 1000 / dt;
+      state.fps = state.fps ? (state.fps * 0.9 + inst * 0.1) : inst;
+    }
+    if (state.fps && state.fps < APP.limits.perf_fps) {
+      state.lowFor += dt;
+      if (state.lowFor > 5000 && state.quality === "full") {
+        state.quality = "low";
+        $("mDeg").textContent = "降级标识：已降低画质";
+      }
+    } else { state.lowFor = 0; }
+    updatePanel();
+    requestAnimationFrame(loop);
+  }
+
+  function applySource () {
+    state.source = $("srcKind").value;
+    state.liveUrl = $("httpUrl").value.trim();
+    if (state.source === "http") {
+      if (!state.liveUrl) { state.conn = "waiting"; updatePanel(); return; }
+      state.conn = "waiting"; state.backoffIdx = 0;
+      pollLive();
+    } else if (state.source === "udp" || state.source === "tcp") {
+      state.conn = "waiting";
+      $("mConn").textContent = "需 CLI 采样后回放";
+    } else {
+      state.conn = "replay"; state.idx = 0; state.playMs = 0; state.gap = 0;
+      state.frame = frames.length ? frames[0] : null;
+    }
+  }
+
+  $("srcKind").value = state.source;
+  $("httpUrl").value = cfg.httpUrl || "";
+  $("udpPort").value = cfg.udpPort || "4210";
+  $("tcpAddr").value = (cfg.tcpHost || "127.0.0.1") + ":" + (cfg.tcpPort || "4211");
+
+  $("speed").addEventListener("input", function (e) {
+    state.speed = parseFloat(e.target.value) || 1;
+    $("speedText").textContent = state.speed.toFixed(1) + "x";
+  });
+  $("btnPause").addEventListener("click", function () {
+    state.playing = !state.playing;
+    this.textContent = state.playing ? "暂停" : "继续";
+  });
+  $("btnLoop").addEventListener("click", function () {
+    state.loop = !state.loop;
+    this.textContent = "循环：" + (state.loop ? "开" : "关");
+  });
+  $("btnApply").addEventListener("click", applySource);
+  $("srcKind").addEventListener("change", applySource);
+  $("filePick").addEventListener("change", function (e) {
+    var file = e.target.files && e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var text = String(reader.result || "");
+        frames = parseLocal(text, file.name);
+        state.idx = 0; state.playMs = 0; state.gap = 0;
+        state.frame = frames.length ? frames[0] : null;
+        state.source = frames.length ? "csv" : state.source;
+        state.conn = frames.length ? "replay" : "waiting";
+      } catch (err) { state.bad++; }
+      updatePanel();
+    };
+    reader.readAsText(file);
+  });
+
+  function parseLocal (text, name) {
+    var out = [];
+    if (/\.jsonl$/i.test(name)) {
+      text.split(/\r?\n/).forEach(function (line) {
+        line = line.trim();
+        if (!line) return;
+        try {
+          var j = JSON.parse(line);
+          if (j.attitude) out.push(normalizeLive(j));
+        } catch (e) { state.bad++; }
+      });
+      return out;
+    }
+    var lines = text.split(/\r?\n/).filter(function (l) { return l.trim(); });
+    if (!lines.length) return out;
+    var head = lines[0].split(",").map(function (s) { return s.trim().toLowerCase(); });
+    var idx = {};
+    head.forEach(function (h, i) { idx[h] = i; });
+    var pick = function (row, names) {
+      for (var i = 0; i < names.length; i++) {
+        if (idx[names[i]] != null) return parseFloat(row[idx[names[i]]]);
+      }
+      return null;
+    };
+    for (var i = 1; i < lines.length; i++) {
+      var row = lines[i].split(",");
+      var ts = pick(row, ["ts", "timestamp_ms"]);
+      if (ts == null || isNaN(ts)) { state.bad++; continue; }
+      out.push({
+        seq: pick(row, ["seq"]) || i-1, ts: ts,
+        h: pick(row, ["h", "heading"]) || 0,
+        r: pick(row, ["r", "roll"]) || 0,
+        p: pick(row, ["p", "pitch"]) || 0,
+        qw: pick(row, ["qw"]) || 1, qx: pick(row, ["qx"]) || 0,
+        qy: pick(row, ["qy"]) || 0, qz: pick(row, ["qz"]) || 0,
+        bat: pick(row, ["vbat", "voltage"]) || null, pct: null,
+        cal: [pick(row, ["cal_sys", "calib_sys"]) || 0, 0, 0, 0],
+        imu: "UNKNOWN", quat_source: "device"
+      });
+    }
+    return out;
+  }
+
+  if (state.source === "http" && state.liveUrl) { state.conn = "waiting"; pollLive(); }
+  else if (frames.length) { state.conn = "replay"; }
+  else { state.conn = "waiting"; }
+  updatePanel();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

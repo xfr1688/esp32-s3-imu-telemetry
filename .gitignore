@@ -1,0 +1,10 @@
+.pio/
+.pio-core/
+.vscode/
+*.bak
+*.log
+build*.log
+syntax*.log
+data/www/*.gz
+artifacts/
+**/__pycache__/
